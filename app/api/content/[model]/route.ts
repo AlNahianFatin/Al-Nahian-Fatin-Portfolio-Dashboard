@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "../../../../lib/prisma";
 import { requireAdmin } from "../../../../lib/auth";
-import cloudinary from "../../../../lib/cloudinary";
+import { uploadFile } from "../../../../lib/upload";
 import { revalidatePortfolio } from "../../../../lib/revalidatePortfolio";
 
 const allowed = ["profile", "education", "skill", "project", "experience", "publication", "socialLink", "resume", "portfolioSetting"] as const;
@@ -50,18 +50,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ model: 
 
         for (const [key, value] of formData.entries()) {
             if (value instanceof File) {
-                const arrayBuffer = await value.arrayBuffer();
-                const buffer = Buffer.from(arrayBuffer);
-
-                const uploadResponse = await new Promise((resolve, reject) => {
-                    cloudinary.uploader.upload_stream(
-                        { folder: `portfolio/${m}` },
-                        (error, result) => {
-                            if (error) reject(error);
-                            else resolve(result);
-                        }
-                    ).end(buffer);
-                }) as any;
+                const uploadResponse = await uploadFile(value, m);
 
                 if (m === 'resume') {
                     body['fileUrl'] = uploadResponse.secure_url;
@@ -73,6 +62,15 @@ export async function POST(req: Request, { params }: { params: Promise<{ model: 
             } else {
                 if (["startDate", "endDate", "publicationDate"].includes(key) && value) {
                     body[key] = new Date(value).toISOString();
+                }
+                else if (key === "technologies") {
+                    // "React, Next.js" -> ["React", "Next.js"], stored as String[]
+                    body[key] = value.split(",").map((item) => item.trim()).filter(Boolean);
+                }
+                else if (key === "features") {
+                    // Sent as JSON so a feature can contain commas.
+                    const list: string[] = JSON.parse(value);
+                    body[key] = list.map((item) => item.trim()).filter(Boolean);
                 }
                 else if (value === "true") {
                     body[key] = true;
@@ -115,23 +113,15 @@ export async function PUT(req: Request, { params }: { params: Promise<{ model: s
 
         const { model: m } = await params;
 
+        if (!allowed.includes(m as Model))
+            return NextResponse.json({ message: "Invalid model" }, { status: 400 });
+
         const formData = await req.formData();
         const body: any = {};
 
         for (const [key, value] of formData.entries()) {
             if (value instanceof File) {
-                const arrayBuffer = await value.arrayBuffer();
-                const buffer = Buffer.from(arrayBuffer);
-
-                const uploadResponse = await new Promise((resolve, reject) => {
-                    cloudinary.uploader.upload_stream(
-                        { folder: `portfolio/${m}` },
-                        (error, result) => {
-                            if (error) reject(error);
-                            else resolve(result);
-                        }
-                    ).end(buffer);
-                }) as any;
+                const uploadResponse = await uploadFile(value, m);
 
                 if (m === 'resume') {
                     body['fileUrl'] = uploadResponse.secure_url;
@@ -143,6 +133,15 @@ export async function PUT(req: Request, { params }: { params: Promise<{ model: s
             } else {
                 if (["startDate", "endDate", "publicationDate"].includes(key) && value) {
                     body[key] = new Date(value).toISOString();
+                }
+                else if (key === "technologies") {
+                    // "React, Next.js" -> ["React", "Next.js"], stored as String[]
+                    body[key] = value.split(",").map((item) => item.trim()).filter(Boolean);
+                }
+                else if (key === "features") {
+                    // Sent as JSON so a feature can contain commas.
+                    const list: string[] = JSON.parse(value);
+                    body[key] = list.map((item) => item.trim()).filter(Boolean);
                 }
                 else if (value === "true") {
                     body[key] = true;

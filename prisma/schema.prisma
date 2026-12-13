@@ -83,6 +83,7 @@ model Project {
   githubUrl     String?
   liveUrl       String?
   technologies  String[]
+  features      String[] @default([])
   featured      Boolean  @default(false)
   sortOrder     Int      @default(0)
   isActive      Boolean  @default(true)
@@ -156,6 +157,10 @@ model View {
   id        String   @id @default(uuid())
   date      DateTime @default(now())
   ipHash    String?
+  ip        String?
+  city      String?
+  region    String?
+  country   String?
   userAgent String?
   createdAt DateTime @default(now())
 

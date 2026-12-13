@@ -2,13 +2,13 @@
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { toast } from "sonner";
-import { CircleX, Eraser, Pencil, Save, Trash } from 'lucide-react';
+import { CircleX, Eraser, Pencil, Plus, Save, Trash } from 'lucide-react';
 
 const fields: Record<string, string[]> = {
   profile: ["name", "title", "shortBio", "aboutTitle", "aboutDescription", "imageUrl", "location", "availability", "email", "phone"],
   education: ["institution", "degree", "field", "major", "description", "location", "startDate", "endDate", "gpa", "imageUrl", "sortOrder", "isActive"],
   skill: ["name", "category", "level", "icon", "sortOrder", "isActive"],
-  project: ["title", "description", "imageUrl", "githubUrl", "liveUrl", "technologies", "featured", "sortOrder", "isActive"],
+  project: ["title", "description", "imageUrl", "githubUrl", "liveUrl", "technologies", "features", "featured", "sortOrder", "isActive"],
   experience: ["company", "role", "task", "startDate", "endDate", "isActive"],
   publication: ["title", "status", "description", "publisher", "publicationDate", "url", "imageUrl", "sortOrder", "isActive"],
   socialLink: ["platform", "label", "url", "icon", "sortOrder", "isActive"],
@@ -26,6 +26,13 @@ const technicalSkillCategories = [
 ];
 
 const labels = (s: string) => s.replace(/([A-Z])/g, " $1").replace(/^./, c => c.toUpperCase());
+
+// Uploaded URLs end in the original file name.
+const fileName = (v: string | File) => {
+  if (v instanceof File) return v.name;
+  const last = v.split("/").pop() || "";
+  try { return decodeURIComponent(last); } catch { return last; }
+};
 
 const stamp = (value: string | Date | undefined) => value ? new Date(value).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "—";
 
@@ -127,6 +134,10 @@ export default function ContentEditor() {
       if (v !== undefined && v !== null) {
         if (v instanceof File)
           formData.append(k, v);
+        else if (k === "technologies" && Array.isArray(v))
+          formData.append(k, v.join(","));
+        else if (k === "features" && Array.isArray(v))
+          formData.append(k, JSON.stringify(v));
         else if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean')
           formData.append(k, String(v));
       }
@@ -155,7 +166,12 @@ export default function ContentEditor() {
 
     toast.success(d.message || "Saved successfully");
 
-    clearForm();
+    // The profile form stays filled with what was just saved; other forms reset for the next item.
+    if (model === "profile" && d.row) {
+      edit(d.row);
+      setStatus("");
+    } else
+      clearForm();
 
     load();
   }
@@ -215,6 +231,46 @@ export default function ContentEditor() {
                 (k === "url" && model === "socialLink") ||
                 (k === "startDate" && model === "experience");;
 
+              if (k === "features") {
+                const list: string[] = form.features || [];
+                const update = (features: string[]) => setForm({ ...form, features });
+
+                // A div, not a label: a label would pass clicks on to the first button inside it.
+                return (
+                  <div key={k} className="mt-4 text-sm font-medium">
+                    <p>Project Features (optional)</p>
+                    {list.map((item, i) => (
+                      <div key={i} className="mt-2 flex gap-2">
+                        <input
+                          value={item}
+                          autoFocus={!item}
+                          aria-label={`Feature ${i + 1}`}
+                          placeholder={`Feature ${i + 1}`}
+                          onChange={e => update(list.map((x, j) => j === i ? e.target.value : x))}
+                          onKeyDown={e => {
+                            // Enter adds the next feature instead of submitting the form.
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              update([...list.slice(0, i + 1), "", ...list.slice(i + 1)]);
+                            }
+                          }}
+                          className="w-full rounded-xl border border-slate-200 px-3 py-2 outline-none focus:border-indigo-500"
+                        />
+                        <button type="button" aria-label={`Remove feature ${i + 1}`}
+                          onClick={() => update(list.filter((_, j) => j !== i))}
+                          className="rounded-lg border border-red-200 px-3 text-red-600 hover:cursor-pointer hover:bg-red-50">
+                          <Trash className="h-4 w-4" />
+                        </button>
+                      </div>
+                    ))}
+                    <button type="button" onClick={() => update([...list, ""])}
+                      className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-indigo-300 py-2.5 font-semibold text-indigo-600 hover:cursor-pointer hover:bg-indigo-50">
+                      <Plus className="h-4 w-4" />Add feature
+                    </button>
+                  </div>
+                );
+              }
+
               return (
                 <label key={k} className="mt-4 block text-sm font-medium">
                   {
@@ -238,7 +294,7 @@ export default function ContentEditor() {
                             <div className="space-y-2">
 
                               <input
-                                key={form[k] instanceof File ? Date.now() : 'default'}
+                                key={editing ?? 'new'}
                                 type="file"
                                 accept={k === 'fileUrl' ? 'application/pdf' : 'image/*'}
                                 onChange={e => {
@@ -270,7 +326,7 @@ export default function ContentEditor() {
                                         <img src={val(k) instanceof File ? URL.createObjectURL(val(k)) : val(k)} alt="Preview" className="w-fit max-h-80 rounded object-cover border" />
                                       )
                                     }
-                                    <span className="ml-1">Current: {typeof val(k) === "string" ? val(k).split('/').pop() : "File selected"}</span>
+                                    <span className="ml-1">Current: {fileName(val(k))}</span>
                                   </div>
                                 )
                               }

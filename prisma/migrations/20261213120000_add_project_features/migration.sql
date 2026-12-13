@@ -1,0 +1,1 @@
+ALTER TABLE "Project" ADD COLUMN "features" TEXT[] DEFAULT ARRAY[]::TEXT[];
