@@ -18,7 +18,7 @@ export async function GET(req: Request) {
                     filter === "unread" ? { isRead: false } : {}
                 ), ...(search ? {
                     OR: [{
-                        gmail: {
+                        email: {
                             contains: search,
                             mode: "insensitive"
                         }

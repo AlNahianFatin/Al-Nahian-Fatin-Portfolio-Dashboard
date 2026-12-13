@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "../../../../lib/auth";
+import { AppError } from "../../../../lib/error-handler";
 import { prisma } from "../../../../lib/prisma";
 
 function isValidTimeZone(tz: string) {
@@ -30,7 +31,7 @@ async function getRangeData(days: number, timeZone: string) {
         await Promise.all([
             prisma.view.findMany({
                 where: { createdAt: { gte: start } },
-                select: { createdAt: true },
+                select: { createdAt: true, city: true, country: true },
             }),
 
             prisma.message.findMany({
@@ -40,14 +41,14 @@ async function getRangeData(days: number, timeZone: string) {
 
             prisma.view.findMany({
                 orderBy: { createdAt: "desc" },
-                take: 8,
-                select: { id: true, createdAt: true, date: true },
+                take: 25,
+                select: { id: true, createdAt: true, ip: true, city: true, region: true, country: true, userAgent: true },
             }),
 
             prisma.message.findMany({
                 orderBy: { createdAt: "desc" },
                 take: 8,
-                select: { id: true, gmail: true, createdAt: true },
+                select: { id: true, name: true, email: true, createdAt: true },
             }),
         ]);
 
@@ -74,7 +75,14 @@ async function getRangeData(days: number, timeZone: string) {
         });
     }
 
-    return { chart, latestViews, latestMessages };
+    const counts: Record<string, number> = {};
+    for (const view of views) {
+        const place = [view.city, view.country].filter(Boolean).join(", ") || "Unknown";
+        counts[place] = (counts[place] || 0) + 1;
+    }
+    const locations = Object.entries(counts).sort((x, y) => y[1] - x[1]).slice(0, 8);
+
+    return { chart, latestViews, latestMessages, locations };
 }
 
 function getTimeZoneOffsetMinutes(timeZone: string, date: Date) {
@@ -125,7 +133,11 @@ export async function GET(req: Request) {
             { d7, d15, timeZone },
             { headers: { "Cache-Control": "no-store" } }
         );
-    } catch {
-        return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+    } catch (error) {
+        // Report real failures as such, instead of calling every error "Unauthorized".
+        if (error instanceof AppError)
+            return NextResponse.json({ message: error.message }, { status: error.statusCode });
+        console.error("Analytics error:", error);
+        return NextResponse.json({ message: "Unable to load analytics." }, { status: 500 });
     }
 }

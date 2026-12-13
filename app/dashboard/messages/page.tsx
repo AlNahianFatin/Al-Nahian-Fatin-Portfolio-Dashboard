@@ -62,7 +62,7 @@ export default function Messages() {
       <div className="mt-6 flex flex-wrap gap-3">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
-          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search Gmail or message..."
+          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search by Email or message..."
             className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-3 outline-none" />
         </div>
         <select value={filter} onChange={e => setFilter(e.target.value)}

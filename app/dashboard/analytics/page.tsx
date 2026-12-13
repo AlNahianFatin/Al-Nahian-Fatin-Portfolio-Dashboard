@@ -12,12 +12,17 @@ type ChartPoint = {
 type ViewRow = {
     id: string;
     createdAt: string;
-    date: string;
+    ip: string | null;
+    city: string | null;
+    region: string | null;
+    country: string | null;
+    userAgent: string | null;
 };
 
 type MessageRow = {
     id: string;
-    gmail: string;
+    name: string;
+    email: string;
     createdAt: string;
 };
 
@@ -25,6 +30,7 @@ type RangeData = {
     chart: ChartPoint[];
     latestViews: ViewRow[];
     latestMessages: MessageRow[];
+    locations: [string, number][];
 };
 
 type AnalyticsResponse = {
@@ -121,24 +127,15 @@ export default function Analytics() {
 
             <div className="mt-6 grid gap-6 xl:grid-cols-2">
                 <div className="panel p-5">
-                    <h2 className="font-bold">Recent views</h2>
-
+                    <h2 className="font-bold">Top locations, last 15 days</h2>
                     <div className="mt-4 divide-y divide-slate-100">
-                        {
-                            d7.latestViews.map((view) => (
-                                <div key={view.id} className="flex justify-between gap-3 py-3 text-xs">
-                                    <span className="text-slate-600">View recorded</span>
-
-                                    <span className="text-slate-400">Viewed{" "}{stamp(view.createdAt)}</span>
-                                </div>
-                            ))
-                        }
-
-                        {
-                            !d7.latestViews.length && (
-                                <p className="py-4 text-sm text-slate-400">No views recorded yet.</p>
-                            )
-                        }
+                        {d15.locations.map(([place, count]) => (
+                            <div key={place} className="flex justify-between gap-3 py-3 text-xs">
+                                <span className="text-slate-600">{place}</span>
+                                <span className="text-slate-400">{count} view{count === 1 ? "" : "s"}</span>
+                            </div>
+                        ))}
+                        {!d15.locations.length && <p className="py-4 text-sm text-slate-400">No views recorded yet.</p>}
                     </div>
                 </div>
 
@@ -149,7 +146,7 @@ export default function Analytics() {
                         {
                             d7.latestMessages.map((message) => (
                                 <div key={message.id} className="flex justify-between gap-3 py-3 text-xs">
-                                    <span className="truncate text-slate-600">{message.gmail}</span>
+                                    <span className="truncate text-slate-600">{message.name} ({message.email})</span>
 
                                     <span className="shrink-0 text-slate-400">Sent{" "}{stamp(message.createdAt)}</span>
                                 </div>
@@ -162,6 +159,26 @@ export default function Analytics() {
                         }
                     </div>
                 </div>
+            </div>
+
+            <div className="panel mt-6 overflow-x-auto p-5">
+                <h2 className="font-bold">Recent visitors</h2>
+                <table className="mt-4 w-full min-w-[640px] text-left text-xs">
+                    <thead className="text-slate-400">
+                        <tr><th className="py-2">IP address</th><th>Location</th><th>Device</th><th>Time</th></tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 text-slate-600">
+                        {d7.latestViews.map((view) => (
+                            <tr key={view.id}>
+                                <td className="py-3 font-mono">{view.ip || "Not recorded"}</td>
+                                <td>{[view.city, view.region, view.country].filter(Boolean).join(", ") || "Unknown"}</td>
+                                <td className="max-w-64 truncate" title={view.userAgent || ""}>{view.userAgent || "Unknown"}</td>
+                                <td className="whitespace-nowrap">{stamp(view.createdAt)}</td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+                {!d7.latestViews.length && <p className="py-4 text-sm text-slate-400">No views recorded yet.</p>}
             </div>
         </main>
     );
